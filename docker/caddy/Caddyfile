@@ -1,0 +1,17 @@
+# Public entry point in production (docker-compose.prod.yml).
+# Caddy obtains and renews a Let's Encrypt certificate for SITE_DOMAIN
+# automatically, redirects HTTP -> HTTPS and forwards everything to the nginx
+# container (web app + /api proxy). SITE_DOMAIN must resolve to this server's
+# public IP, e.g. documind.example.com, <name>.duckdns.org or 34-93-12-45.sslip.io.
+{
+	email {$ACME_EMAIL}
+}
+
+{$SITE_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy frontend:80 {
+		# Answers and status updates are streamed (Server-Sent Events): pass
+		# every chunk on immediately instead of buffering.
+		flush_interval -1
+	}
+}

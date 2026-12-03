@@ -1,0 +1,59 @@
+# Production overrides - use together with docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Differences from local development:
+#   * Caddy is the only public service (ports 80 + 443) and terminates HTTPS
+#     with an automatic Let's Encrypt certificate for SITE_DOMAIN.
+#   * nginx (frontend) is internal only - reachable through Caddy.
+#   * Mailpit is not started: set EMAIL_BACKEND=smtp + SMTP_* for a real provider.
+#
+# Required in .env on the server: ENVIRONMENT=production, SITE_DOMAIN, ACME_EMAIL,
+# CORS_ORIGINS='["https://<SITE_DOMAIN>"]', FRONTEND_BASE_URL=https://<SITE_DOMAIN>,
+# fresh JWT_SECRET_KEY / POSTGRES_PASSWORD / GRAFANA_ADMIN_PASSWORD. See docs/deployment.md.
+
+services:
+  caddy:
+    image: caddy:2.8
+    restart: unless-stopped
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?SITE_DOMAIN must be set in .env (the public domain name)}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL must be set in .env (Let's Encrypt expiry notices)}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"   # HTTP/3
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data        # certificates - keep across restarts (Let's Encrypt rate limits)
+      - caddy_config:/config
+    depends_on:
+      frontend:
+        condition: service_healthy
+
+  frontend:
+    ports: !reset []            # internal only: users reach it through Caddy
+
+  api:
+    ports: !reset []            # never exposed on the host in production
+    environment:
+      ENVIRONMENT: production
+
+  worker:
+    environment:
+      ENVIRONMENT: production
+
+  beat:
+    environment:
+      ENVIRONMENT: production
+
+  migrate:
+    environment:
+      ENVIRONMENT: production
+
+  mailpit:
+    profiles: ["dev-mail"]      # not started in production (real SMTP instead)
+
+volumes:
+  caddy_data:
+  caddy_config:
