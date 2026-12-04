@@ -20,11 +20,11 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request, Respon
 from fastapi.security import OAuth2PasswordRequestForm
 
 from app.core.config import get_settings
-from app.core.dependencies import CurrentUser, DbSession, Queue, Storage
+from app.core.dependencies import CurrentUser, DbSession, Storage
 from app.core.exceptions import PermissionDeniedError
 from app.core.rate_limit import limit_by_email, limit_by_ip, limit_by_user, limit_login_attempts
 from app.schemas.auth import EmailTokenRequest, MessageResponse, PasswordResetConfirm, PasswordResetRequest, Token
-from app.schemas.user import UserCreate, UserRead
+from app.schemas.user import UserCreate, UserRead, is_demo_email
 from app.services import demo_service, email_service
 from app.services.auth_service import AuthService
 
@@ -88,14 +88,23 @@ def login(
     "/demo", response_model=Token, status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(limit_by_ip("demo", "rate_limit_demo_per_ip", 3600))],
 )
-def start_demo(response: Response, db: DbSession, storage: Storage, queue: Queue) -> Token:
-    """"Try the demo": creates a temporary account with a sample document and
-    logs it in (refresh cookie set, like /login). The account and its data are
-    deleted after DEMO_TTL_HOURS. 404 when DEMO_ENABLED is off."""
-    user = demo_service.create_demo_user(db, storage, queue)
-    token, refresh = AuthService(db).start_session(user)
-    _set_refresh_cookie(response, refresh)
-    return token
+def start_demo(db: DbSession) -> Token:
+    """"Try the demo": a new, EMPTY throw-away account for this browser session.
+
+    Returns only an access token (valid DEMO_SESSION_MINUTES) and deliberately
+    sets NO refresh cookie: the demo never touches the browser's normal login
+    session and ends when the page is reloaded or closed. 404 when DEMO_ENABLED is off."""
+    return demo_service.demo_token(demo_service.create_demo_user(db))
+
+
+@router.delete("/demo", status_code=status.HTTP_204_NO_CONTENT)
+def end_demo(user: CurrentUser, db: DbSession, storage: Storage) -> Response:
+    """End the demo now: the demo account and everything uploaded in it are
+    deleted. Only demo accounts can be deleted this way (403 otherwise)."""
+    if not is_demo_email(user.email):
+        raise PermissionDeniedError("Only a demo session can be ended this way")
+    demo_service.delete_demo_user(db, storage, user)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/refresh", response_model=Token, dependencies=[Depends(require_custom_header)])

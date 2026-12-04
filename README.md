@@ -5,10 +5,10 @@ A full-stack Retrieval-Augmented Generation (RAG) platform: FastAPI · PostgreSQ
 Celery + Redis · Sentence Transformers · React + TypeScript · Docker.
 
 **🌐 Live demo: [8-234-110-92.sslip.io](https://8-234-110-92.sslip.io)** — click **Try the demo** (no sign-up;
-a temporary account with sample notes, deleted after 24 h). Hosted on a Google Cloud VM, deployed
+upload your own PDF; nothing is saved and the demo is deleted when you close the tab). Hosted on a Google Cloud VM, deployed
 automatically from `main` once CI passes. *(The VM may be stopped to save cost.)*
 
-![tests](https://img.shields.io/badge/tests-504%20passing-brightgreen) ![coverage](https://img.shields.io/badge/app%20coverage-99%25-brightgreen) ![security](https://img.shields.io/badge/pip--audit%20%7C%20npm%20audit%20%7C%20bandit-0%20issues-brightgreen) ![python](https://img.shields.io/badge/python-3.13-blue)
+![tests](https://img.shields.io/badge/tests-506%20passing-brightgreen) ![coverage](https://img.shields.io/badge/app%20coverage-99%25-brightgreen) ![security](https://img.shields.io/badge/pip--audit%20%7C%20npm%20audit%20%7C%20bandit-0%20issues-brightgreen) ![python](https://img.shields.io/badge/python-3.13-blue)
 
 ## Features
 
@@ -17,7 +17,7 @@ automatically from `main` once CI passes. *(The VM may be stopped to save cost.)
 - **Background processing** — Celery workers extract text, chunk it page-aware, embed it locally into pgvector; **live status over SSE with "page 12 of 40" progress**, automatic retries
 - **Grounded answers** — hybrid search (pgvector + full-text, RRF) and cross-encoder re-ranking over *your own* documents only; streamed answers cite **file + exact page + excerpt**, clickable into an in-app PDF viewer
 - **Facts vs. explanation** — every answer has two labelled parts: **From your documents** (only facts from your files, each cited) and **Explanation (outside the PDF)** (the model's own simple explanation with examples, never cited). Questions your files don't cover get an answer clearly marked **Outside the PDF**
-- **Try the demo** — one click creates a temporary, isolated account with sample notes; deleted automatically after 24 h
+- **Try the demo** — an empty, isolated session for one browser tab: not linked to any login (no cookie), never sees anyone's documents, and everything uploaded is deleted when the tab is closed or the demo ends
 - **Document insights** — an automatic **summary and suggested questions** for every document
 - **Conversations** — history, follow-ups, **rename, full-text search, Markdown/JSON export**, stop / copy / regenerate / 👍👎
 - **Trash and quotas** — deleted documents go to a restorable **trash** (purged after 30 days); **per-user quotas** for documents, storage and questions per day (admin overrides)

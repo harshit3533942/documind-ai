@@ -143,9 +143,10 @@ class Settings(BaseSettings):
     # Deleted documents stay in the trash (restorable) this long, then are purged.
     trash_retention_days: int = Field(default=30, ge=1, le=365)
 
-    # --- "Try the demo": temporary account with a sample document, deleted after DEMO_TTL_HOURS ---
+    # --- "Try the demo": a throw-away account for ONE browser session (no refresh cookie).
+    # Deleted on logout / tab close, at the latest DEMO_SESSION_MINUTES after it was created.
     demo_enabled: bool = False
-    demo_ttl_hours: int = Field(default=24, ge=1, le=7 * 24)
+    demo_session_minutes: int = Field(default=60, ge=5, le=24 * 60)
     demo_quota_documents: int = Field(default=3, ge=1)
     demo_quota_storage_mb: int = Field(default=20, ge=1)
     demo_quota_questions_per_day: int = Field(default=30, ge=1)  # bounds LLM cost per visitor

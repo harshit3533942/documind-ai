@@ -43,7 +43,7 @@ def purge_trash_task() -> int:
 
 @celery_app.task(name="maintenance.purge_demo_users")
 def purge_demo_users_task() -> int:
-    """Delete "Try the demo" accounts older than DEMO_TTL_HOURS with all their data."""
+    """Delete expired "Try the demo" accounts (session older than DEMO_SESSION_MINUTES) with all their data."""
     db = _session_factory()
     try:
         purged = purge_expired_demo_users(db, get_storage())

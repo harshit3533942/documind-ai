@@ -3,8 +3,8 @@ import { ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { Button } from "./ui";
 
-/** Starts a temporary demo account (sample notes included). The page it sits on
- *  redirects logged-in demo users to the chat (see LandingPage / LoginPage). */
+/** Starts an empty demo session (independent of any login). The page it sits on
+ *  redirects demo users to the upload page (see LandingPage / LoginPage). */
 export function TryDemoButton({ className = "", label = "Try the demo" }: { className?: string; label?: string }) {
   const { startDemo } = useAuth();
   const [busy, setBusy] = useState(false);

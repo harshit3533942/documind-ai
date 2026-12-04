@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, refreshSession, tokenStore, UNAUTHORIZED_EVENT } from "../api/client";
+import { api, endDemoOnExit, refreshSession, tokenStore, UNAUTHORIZED_EVENT } from "../api/client";
 import type { User } from "../api/types";
 
 interface AuthState {
@@ -7,7 +7,7 @@ interface AuthState {
   loading: boolean; // true while the silent login (refresh cookie) is checked
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
-  /** Log in to a new temporary demo account. */
+  /** Start a new, empty demo session (independent of any login; ends with this tab). */
   startDemo: () => Promise<void>;
   logout: () => void;
   /** Re-load the profile (e.g. after the email was confirmed). */
@@ -48,9 +48,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const startDemo = useCallback(async () => {
     const token = await api.startDemo();
-    tokenStore.set(token.access_token);
+    tokenStore.setDemo(token.access_token);
     setUser(await api.me());
   }, []);
+
+  // Closing or reloading the tab ends a demo: its data is deleted at once.
+  useEffect(() => {
+    if (!user?.is_demo) return;
+    window.addEventListener("pagehide", endDemoOnExit);
+    return () => window.removeEventListener("pagehide", endDemoOnExit);
+  }, [user]);
 
   const register = useCallback(async (name: string, email: string, password: string) => {
     await api.register(name, email, password);
@@ -60,7 +67,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     // Revoke the session on the server (and clear the cookie). The UI logs out
     // immediately either way - a network error must not keep the user logged in.
-    void api.logout().catch(() => {});
+    // A demo is deleted on the server; a normal login only ends its own session.
+    if (tokenStore.isDemo()) void api.endDemo().catch(() => {});
+    else void api.logout().catch(() => {});
     tokenStore.clear();
     setUser(null);
   }, []);

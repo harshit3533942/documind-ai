@@ -50,7 +50,7 @@ x-app: &app
     FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:8080}
     REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-false}
     METRICS_TOKEN: ${METRICS_TOKEN:-}
-    # "Try the demo" button: temporary accounts with sample notes, deleted after 24 h.
+    # "Try the demo": empty throw-away account per browser tab, deleted when the tab session ends.
     DEMO_ENABLED: ${DEMO_ENABLED:-true}
     RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}   # false only for load tests (docs/load-testing.md)
   volumes:

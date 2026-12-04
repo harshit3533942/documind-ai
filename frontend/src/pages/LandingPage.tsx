@@ -43,7 +43,7 @@ const FEATURES = [
 ];
 
 const STATS = [
-  { value: "504", label: "automated tests" },
+  { value: "506", label: "automated tests" },
   { value: "99%", label: "code coverage" },
   { value: "~40 ms", label: "cached answers" },
   { value: "4 formats", label: "PDF, Word, text, Markdown + OCR" },
@@ -94,7 +94,7 @@ function AnswerPreview() {
 // ------------------------------------------------------------------ page
 export function LandingPage() {
   const { user } = useAuth();
-  if (user) return <Navigate to={user.is_demo ? "/chat" : "/"} replace />;
+  if (user) return <Navigate to={user.is_demo ? "/upload" : "/"} replace />;
 
   const primary = "inline-flex items-center justify-center rounded-lg border border-brand-600 bg-brand-50 px-5 py-2 text-sm font-semibold text-brand-800 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300";
 
@@ -145,7 +145,7 @@ export function LandingPage() {
                 <TryDemoButton className="sm:w-56" label="Try the demo - no sign-up" />
               </div>
               <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink-muted">
-                {["No credit card", "Demo with sample notes", "Your files stay private"].map((t) => (
+                {["No credit card", "Demo saves nothing", "Your files stay private"].map((t) => (
                   <li key={t} className="flex items-center gap-1.5"><span className="text-brand-600">{icons.tick}</span>{t}</li>
                 ))}
               </ul>
@@ -213,8 +213,8 @@ export function LandingPage() {
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
             <div className="flex flex-col items-center gap-6 rounded-3xl border border-brand-200 bg-brand-50 px-6 py-10 text-center md:flex-row md:text-left">
               <div className="flex-1">
-                <h2 className="text-2xl font-bold tracking-tight">See it on real notes in 10 seconds</h2>
-                <p className="mt-2 text-ink-muted">The demo opens a temporary account with sample Python notes. It is deleted after 24 hours.</p>
+                <h2 className="text-2xl font-bold tracking-tight">Try it on your own PDF - nothing is saved</h2>
+                <p className="mt-2 text-ink-muted">The demo starts empty and is not linked to any account. What you upload is deleted when you log out or close the tab.</p>
               </div>
               <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
                 <TryDemoButton className="sm:w-48" label="Try the demo" />

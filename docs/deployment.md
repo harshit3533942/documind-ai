@@ -198,7 +198,19 @@ host, port 587, an SMTP key). Then `docker compose up -d` and use "Send a new li
 ### "Try the demo"
 
 `DEMO_ENABLED` (on in docker-compose) shows a **Try the demo** button on the home
-and login pages. Each click creates a *new* temporary account - so visitors never
-see each other's files - with sample Python notes, small quotas
-(`DEMO_QUOTA_*`, bounding LLM cost) and a 10-per-hour-per-IP limit. A Celery beat
-task deletes demo accounts and their files after `DEMO_TTL_HOURS` (24).
+and login pages. A demo is a throw-away account for **one browser tab**:
+
+- it starts **empty** - no sample data, no history - and, like every account, can
+  only ever read what was uploaded in it, so it never sees anyone's documents;
+- it is **not linked to any login**: the server returns only an access token
+  (valid `DEMO_SESSION_MINUTES`, default 60) kept in the page's memory, and sets
+  **no refresh cookie**, so it cannot affect, or be turned into, the browser's
+  normal login session;
+- it **ends** on log out, tab close or reload: the page calls `DELETE /auth/demo`
+  and the account with its uploads, chunks, conversations and files is deleted
+  at once. If that request never arrives, a Celery beat task (every 10 minutes)
+  deletes demos whose session has expired.
+
+Small quotas (`DEMO_QUOTA_*`) bound the LLM cost; starting a demo is limited to
+10 per hour per IP. The uploaded file stays on the server only as long as the
+demo (it must be stored to extract its text).

@@ -20,14 +20,26 @@ localStorage.removeItem("documind.token"); // tokens stored by older versions of
 // (a red console error) on every visit to the login page.
 const SESSION_HINT = "documind.session";
 
+// Demo session: the token lives in memory ONLY (no refresh cookie, no session
+// hint), so a reload or a closed tab ends the demo, and it can never be
+// "refreshed" into the browser's normal login session.
+let demo = false;
+
 export const tokenStore = {
   get: (): string | null => accessToken,
   set: (token: string) => {
     accessToken = token;
+    demo = false;
     localStorage.setItem(SESSION_HINT, "1");
   },
+  setDemo: (token: string) => {
+    accessToken = token;
+    demo = true;
+  },
+  isDemo: (): boolean => demo,
   clear: () => {
     accessToken = null;
+    demo = false;
     localStorage.removeItem(SESSION_HINT);
   },
   mayHaveSession: (): boolean => localStorage.getItem(SESSION_HINT) === "1",
@@ -40,6 +52,9 @@ let refreshing: Promise<boolean> | null = null;
 
 /** Get a new access token from the refresh cookie. false = must log in again. */
 export function refreshSession(): Promise<boolean> {
+  // A demo has no refresh token; the cookie (if any) belongs to a normal login
+  // and must never turn a demo into that account. Expired demo = demo over.
+  if (tokenStore.isDemo()) return Promise.resolve(false);
   refreshing ??= (async () => {
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -155,8 +170,10 @@ export const api = {
       body: new URLSearchParams({ username: email, password }), // OAuth2 password form
     }),
   me: () => request<User>("/auth/me"),
-  /** "Try the demo": temporary account with sample notes (sets the refresh cookie like login). */
+  /** "Try the demo": a new, empty throw-away account for this tab only (no refresh cookie). */
   startDemo: () => request<Token>("/auth/demo", { method: "POST" }),
+  /** End the demo now: the server deletes the demo account and everything uploaded in it. */
+  endDemo: () => request<void>("/auth/demo", { method: "DELETE" }),
   verifyEmail: (token: string) =>
     request<User>("/auth/verify-email", { method: "POST", body: JSON.stringify({ token }) }),
   resendVerification: () => request<{ message: string }>("/auth/verify-email/resend", { method: "POST" }),
@@ -372,4 +389,15 @@ function uploadOnce(file: File, onProgress: (fraction: number) => void): Promise
     form.append("file", file);
     xhr.send(form);
   });
+}
+
+/** Best effort when the tab is closed or reloaded during a demo: ask the server to
+ *  delete the demo right away (keepalive lets the request outlive the page). If
+ *  it never arrives, the server deletes the demo when its session expires. */
+export function endDemoOnExit(): void {
+  const token = tokenStore.get();
+  if (!tokenStore.isDemo() || !token) return;
+  void fetch(`${BASE}/auth/demo`, {
+    method: "DELETE", keepalive: true, credentials: "omit", headers: { Authorization: `Bearer ${token}` },
+  }).catch(() => {});
 }

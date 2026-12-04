@@ -11,7 +11,7 @@ export interface User {
   is_active: boolean;
   email_verified_at: string | null;
   created_at: string;
-  /** Temporary "Try the demo" account, deleted automatically after 24 hours. */
+  /** Throw-away "Try the demo" account for one browser tab; deleted when the demo ends. */
   is_demo: boolean;
 }
 

@@ -31,14 +31,14 @@ function VerifyEmailBanner({ email }: { email: string }) {
   );
 }
 
-/** Demo accounts are deleted after 24 hours - say so, and offer a real account. */
+/** A demo saves nothing - say so, and offer a real account. */
 function DemoBanner() {
   const { logout } = useAuth();
   const navigate = useNavigate();
   return (
     <div className="border-b border-brand-200 bg-brand-50" role="status">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm text-brand-800 sm:px-6">
-        <span>You are using a <strong>temporary demo account</strong> with sample Python notes. It and everything in it are deleted after 24 hours.</span>
+        <span><strong>Demo mode</strong> - not linked to any account. Files you upload here are deleted when you log out or close this tab.</span>
         <button className="font-medium underline" onClick={() => { logout(); navigate("/register"); }}>Create your own account</button>
       </div>
     </div>

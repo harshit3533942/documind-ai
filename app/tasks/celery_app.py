@@ -70,7 +70,7 @@ celery_app.conf.update(
         },
         "purge-demo-users": {
             "task": "maintenance.purge_demo_users",
-            "schedule": 3600.0,  # hourly
+            "schedule": 600.0,  # every 10 minutes (demo sessions are short)
             "options": {"queue": "documents"},
         },
         "purge-refresh-tokens": {

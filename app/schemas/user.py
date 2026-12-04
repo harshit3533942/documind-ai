@@ -70,5 +70,5 @@ class UserRead(BaseModel):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def is_demo(self) -> bool:
-        """Temporary demo account (deleted automatically after DEMO_TTL_HOURS)."""
+        """Throw-away "Try the demo" account (deleted when its browser session ends)."""
         return is_demo_email(self.email)
