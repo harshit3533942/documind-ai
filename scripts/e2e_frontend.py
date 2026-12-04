@@ -98,7 +98,7 @@ def main() -> int:
         # 0. landing page + "Try the demo" (temporary account with sample notes)
         page.goto(f"{args.base}/")
         expect(page).to_have_url(re.compile(r"/welcome$"))
-        expect(page.get_by_role("heading", name="Ask your documents. Get answers you can check.")).to_be_visible()
+        expect(page.get_by_role("heading", name="Ask your documents. Check every answer.")).to_be_visible()
         page.screenshot(path=shots / "00-landing.png", full_page=True)
         page.get_by_role("button", name="Try the demo - no sign-up").click()
         expect(page).to_have_url(re.compile(r"/chat$"))
