@@ -8,9 +8,18 @@ hashed_password - response_model=UserRead makes that impossible.
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field, field_validator
 
 from app.models.enums import UserRole
+
+# Temporary "Try the demo" accounts live on this reserved domain (RFC 2606: it
+# has no real mailboxes). Nobody can register with it, so the hourly clean-up
+# can safely delete every expired account on it.
+DEMO_EMAIL_DOMAIN = "demo.example.com"
+
+
+def is_demo_email(email: str) -> bool:
+    return email.lower().endswith("@" + DEMO_EMAIL_DOMAIN)
 
 
 def check_password_strength(v: str) -> str:
@@ -36,7 +45,10 @@ class UserCreate(BaseModel):
     @field_validator("email")
     @classmethod
     def normalise_email(cls, v: str) -> str:
-        return v.strip().lower()
+        v = v.strip().lower()
+        if is_demo_email(v):
+            raise ValueError("This email domain is reserved for demo accounts")
+        return v
 
     @field_validator("password")
     @classmethod
@@ -54,3 +66,9 @@ class UserRead(BaseModel):
     is_active: bool
     email_verified_at: datetime | None = None
     created_at: datetime
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def is_demo(self) -> bool:
+        """Temporary demo account (deleted automatically after DEMO_TTL_HOURS)."""
+        return is_demo_email(self.email)

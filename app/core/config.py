@@ -134,6 +134,7 @@ class Settings(BaseSettings):
     rate_limit_password_reset_per_ip: int = 10     # per hour
     rate_limit_password_reset_per_email: int = 3   # per hour (no inbox flooding)
     rate_limit_verification_email_per_user: int = 3  # per hour
+    rate_limit_demo_per_ip: int = 10           # per hour (each demo is a new temporary account)
 
     # --- Quotas per user (0 = unlimited; admins can override per user) ---
     quota_max_documents: int = Field(default=200, ge=0)
@@ -141,6 +142,13 @@ class Settings(BaseSettings):
     quota_max_questions_per_day: int = Field(default=300, ge=0)
     # Deleted documents stay in the trash (restorable) this long, then are purged.
     trash_retention_days: int = Field(default=30, ge=1, le=365)
+
+    # --- "Try the demo": temporary account with a sample document, deleted after DEMO_TTL_HOURS ---
+    demo_enabled: bool = False
+    demo_ttl_hours: int = Field(default=24, ge=1, le=7 * 24)
+    demo_quota_documents: int = Field(default=3, ge=1)
+    demo_quota_storage_mb: int = Field(default=20, ge=1)
+    demo_quota_questions_per_day: int = Field(default=30, ge=1)  # bounds LLM cost per visitor
 
     # --- Caching (Redis) ---
     cache_enabled: bool = True

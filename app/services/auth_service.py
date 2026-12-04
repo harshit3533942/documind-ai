@@ -99,7 +99,10 @@ class AuthService:
 
     def login(self, email: str, password: str) -> tuple[Token, str]:
         """(access token, raw refresh token for the cookie)."""
-        user = self.authenticate(email, password)
+        return self.start_session(self.authenticate(email, password))
+
+    def start_session(self, user: User) -> tuple[Token, str]:
+        """New login session for an already authenticated user (login, demo)."""
         raw, _ = self._issue_refresh_token(user.id, family_id=uuid.uuid4())
         self.db.commit()
         return self._access_token(user), raw

@@ -289,4 +289,7 @@ def test_admin_metrics(client, user_with_docs, create_user, auth_headers) -> Non
     assert m["documents"]["by_status"]["completed"] == 1
     assert m["redis"]["status"] == "ok"
     assert m["cache"]["answer_hit"] == 1 and m["cache"]["answer_miss"] == 1
-    assert client.get("/api/v1/admin/metrics", headers=h).status_code == 403
+    # Failed once (401) in a full local run and never again: keep the body in the
+    # message so a repeat shows the reason ("Invalid or expired token", ...).
+    resp = client.get("/api/v1/admin/metrics", headers=h)
+    assert resp.status_code == 403, resp.text

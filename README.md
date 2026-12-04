@@ -4,14 +4,20 @@
 A full-stack Retrieval-Augmented Generation (RAG) platform: FastAPI · PostgreSQL + pgvector ·
 Celery + Redis · Sentence Transformers · React + TypeScript · Docker.
 
-![tests](https://img.shields.io/badge/tests-474%20passing-brightgreen) ![coverage](https://img.shields.io/badge/app%20coverage-98%25-brightgreen) ![security](https://img.shields.io/badge/pip--audit%20%7C%20npm%20audit%20%7C%20bandit-0%20issues-brightgreen) ![python](https://img.shields.io/badge/python-3.13-blue)
+**🌐 Live demo: [8-234-110-92.sslip.io](https://8-234-110-92.sslip.io)** — click **Try the demo** (no sign-up;
+a temporary account with sample notes, deleted after 24 h). Hosted on a Google Cloud VM, deployed
+automatically from `main` once CI passes. *(The VM may be stopped to save cost.)*
+
+![tests](https://img.shields.io/badge/tests-504%20passing-brightgreen) ![coverage](https://img.shields.io/badge/app%20coverage-99%25-brightgreen) ![security](https://img.shields.io/badge/pip--audit%20%7C%20npm%20audit%20%7C%20bandit-0%20issues-brightgreen) ![python](https://img.shields.io/badge/python-3.13-blue)
 
 ## Features
 
 - **Secure accounts** — Argon2id, short-lived JWT in memory + rotating refresh token (httpOnly cookie, reuse detection), **email verification and password reset**, role-based admin access, rate limits
 - **Upload anything text-based** — drag & drop several files at once: **PDF, Word (.docx), text, Markdown**; scanned PDFs are read with **OCR** (Tesseract). Validated (type, magic bytes, size, zip bombs, corrupt, password-protected), streamed to storage
 - **Background processing** — Celery workers extract text, chunk it page-aware, embed it locally into pgvector; **live status over SSE with "page 12 of 40" progress**, automatic retries
-- **Grounded answers** — hybrid search (pgvector + full-text, RRF) and cross-encoder re-ranking over *your own* documents only; streamed answers cite **file + exact page + excerpt**, clickable into an in-app PDF viewer; says *"the documents do not contain enough information"* instead of guessing
+- **Grounded answers** — hybrid search (pgvector + full-text, RRF) and cross-encoder re-ranking over *your own* documents only; streamed answers cite **file + exact page + excerpt**, clickable into an in-app PDF viewer
+- **Facts vs. explanation** — every answer has two labelled parts: **From your documents** (only facts from your files, each cited) and **Explanation (outside the PDF)** (the model's own simple explanation with examples, never cited). Questions your files don't cover get an answer clearly marked **Outside the PDF**
+- **Try the demo** — one click creates a temporary, isolated account with sample notes; deleted automatically after 24 h
 - **Document insights** — an automatic **summary and suggested questions** for every document
 - **Conversations** — history, follow-ups, **rename, full-text search, Markdown/JSON export**, stop / copy / regenerate / 👍👎
 - **Trash and quotas** — deleted documents go to a restorable **trash** (purged after 30 days); **per-user quotas** for documents, storage and questions per day (admin overrides)
@@ -19,7 +25,8 @@ Celery + Redis · Sentence Transformers · React + TypeScript · Docker.
 - **Fast** — exact **and semantic** answer cache (paraphrased questions reuse answers, with number/negation guards), query-embedding cache, versioned invalidation
 - **Observable** — **Prometheus `/metrics` + a provisioned Grafana dashboard** (latency per route, RAG stage timings, cache hit ratios, queue, workers); **Locust load test**
 - **Admin** — users, quotas, processing statistics, failed-task monitoring and retry, system metrics
-- **Production-minded** — strict per-user isolation, security headers, safe error responses, health checks, one-command Docker deployment, CI
+- **Production-minded** — strict per-user isolation, security headers, safe error responses, health checks, one-command Docker deployment
+- **Deployed with CI/CD** — GitHub Actions runs the tests on every push; the Google Cloud VM pulls `main` only when CI is green, rebuilds, health-checks over HTTPS and rolls back automatically if the new version is unhealthy
 
 ## Architecture
 
@@ -36,13 +43,17 @@ flowchart LR
 RAG flow: *question → (rewrite follow-up) → embed → cosine search filtered by user →
 threshold → numbered context → LLM or extractive answer → citations validated against the database.*
 
+Production: **Caddy** (automatic Let's Encrypt HTTPS) → nginx → the same containers on one
+Compute Engine VM; LLM = Gemini through its OpenAI-compatible API. See
+[docs/deployment.md](docs/deployment.md#live-deployment-google-cloud-vm).
+
 | Document | Contents |
 |---|---|
 | [docs/architecture.md](docs/architecture.md) | Layers, request sequence diagrams, design decisions, scaling |
 | [docs/database-design.md](docs/database-design.md) | ER diagram, relationships, indexes, HNSW |
 | [docs/rag-pipeline.md](docs/rag-pipeline.md) | Retrieval, hallucination controls, citations, score calibration |
 | [docs/api-documentation.md](docs/api-documentation.md) | Every endpoint with sample requests/responses and error codes |
-| [docs/deployment.md](docs/deployment.md) | Docker architecture, configuration, production checklist, cloud options |
+| [docs/deployment.md](docs/deployment.md) | Docker architecture, configuration, Google Cloud deployment, CI-gated auto-deploy, email, demo |
 | [docs/security.md](docs/security.md) | Security controls, audit results, known trade-offs |
 | [docs/testing.md](docs/testing.md) | Test strategy, requirement → test map, bugs the tests caught |
 | [docs/load-testing.md](docs/load-testing.md) | Locust load test: how to run it, results, what limits throughput |
@@ -87,14 +98,15 @@ Create an admin: `python -m scripts.create_admin --email you@example.com`.
 ## Testing
 
 ```powershell
-pytest                          # 307 tests against real PostgreSQL/pgvector (~2 min)
-pytest -m "not model"           # skip tests that load the real embedding model (~1 min)
-pytest --cov=app                # coverage (97 % of application code)
+pytest                          # ~500 tests against real PostgreSQL/pgvector (~4 min)
+pytest -m "not model"           # skip tests that load the real embedding model
+pytest --cov=app                # coverage (99 % of application code)
 python -m scripts.e2e_frontend  # browser end-to-end test (Playwright; full stack running)
 python -m scripts.benchmark --email … --password …   # latency percentiles
 ```
 
-CI (GitHub Actions) runs migrations, the full suite with a 90 % coverage gate, and the frontend build on every push.
+CI (GitHub Actions) runs migrations, the full suite with a 90 % coverage gate, and the frontend build on every push;
+the production VM deploys a commit only after CI has passed on it.
 
 ## Tech stack
 
@@ -108,7 +120,7 @@ CI (GitHub Actions) runs migrations, the full suite with a 90 % coverage gate, a
 | Security | JWT (PyJWT), Argon2id, RBAC, rate limiting, security headers |
 | Frontend | React 18, TypeScript, Vite 8, Tailwind CSS, React Router 7 |
 | Testing | Pytest, FastAPI TestClient, fakeredis, Playwright, pytest-cov |
-| Ops | Docker, Docker Compose, nginx, GitHub Actions |
+| Ops | Docker, Docker Compose, nginx, Caddy (HTTPS), GitHub Actions, Google Cloud Compute Engine, systemd timer (auto-deploy) |
 
 ## Configuration
 
@@ -142,7 +154,7 @@ exhaustion under concurrent logins — see [docs/load-testing.md](docs/load-test
 
 S3 storage with presigned URLs · RAG evaluation (faithfulness / recall@k) in CI ·
 multi-tenant teams and sharing · OCR languages per document · alerting rules
-(Alertmanager) · Kubernetes manifests · CI/CD with cloud deployment.
+(Alertmanager) · Kubernetes manifests · managed database and object storage in the cloud.
 
 ## Project status
 
@@ -166,4 +178,6 @@ Improvements after the 15 phases: hybrid search + re-ranking + evaluation set ·
 answers · rotating refresh tokens · clickable citations with PDF viewer · stop/copy/regenerate/
 feedback · live processing status (SSE) · DOCX/TXT/Markdown + OCR · conversation rename/search/
 export · document summaries · email verification + password reset · Prometheus + Grafana ·
-trash + quotas · semantic cache · Locust load test.
+trash + quotas · semantic cache · Locust load test · Google Cloud deployment with HTTPS ·
+CI-gated auto-deploy with rollback · two-part answers (cited facts + labelled explanation) ·
+landing page and one-click demo.

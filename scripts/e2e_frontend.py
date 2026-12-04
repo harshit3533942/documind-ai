@@ -95,6 +95,19 @@ def main() -> int:
         page.on("response", lambda r: r.status >= 500 and server_errors.append(f"{r.status} {r.url}"))
         expect.set_options(timeout=15_000)
 
+        # 0. landing page + "Try the demo" (temporary account with sample notes)
+        page.goto(f"{args.base}/")
+        expect(page).to_have_url(re.compile(r"/welcome$"))
+        expect(page.get_by_role("heading", name="Ask your documents. Get answers you can check.")).to_be_visible()
+        page.screenshot(path=shots / "00-landing.png", full_page=True)
+        page.get_by_role("button", name="Try the demo - no sign-up").click()
+        expect(page).to_have_url(re.compile(r"/chat$"))
+        expect(page.get_by_text("temporary demo account")).to_be_visible()
+        page.goto(f"{args.base}/documents")
+        expect(page.get_by_text("Python_Basics_Sample_Notes.md").first).to_be_visible()
+        ok("landing page -> 'Try the demo' opens a temporary account with the sample notes")
+        page.get_by_role("button", name="Log out").click()
+
         # 1. route protection
         page.goto(f"{args.base}/documents")
         expect(page).to_have_url(re.compile(r"/login$"))
@@ -165,17 +178,26 @@ def main() -> int:
         expect(page.locator("div.rounded-bl-sm").last).to_contain_text("24")
         ok("regenerate produced a fresh answer in place of the old one")
 
+        # An answer may still be streaming after its key words appear (LLM mode):
+        # while it does, the Stop button replaces Send and Enter is ignored.
+        idle = lambda: expect(page.get_by_role("button", name="Stop generating")).to_have_count(0, timeout=60_000)  # noqa: E731
+
         # 5. follow-up uses the conversation history
+        idle()
         page.get_by_label("Your question").fill("And sick leave?")
         page.keyboard.press("Enter")
         expect(page.locator("div.rounded-bl-sm").nth(1)).to_contain_text("10 days")
         ok("follow-up 'And sick leave?' answered with '10 days'")
 
-        # 6. unanswerable question is refused, not invented
+        # 6. a question the documents do not cover is never passed off as coming from them:
+        #    no LLM -> "not enough information"; with an LLM -> a general answer labelled "Outside the PDF"
+        idle()
         page.get_by_label("Your question").fill("Who won the 2022 football world cup?")
         page.keyboard.press("Enter")
-        expect(page.locator("div.rounded-bl-sm").nth(2)).to_contain_text("do not contain enough information")
-        ok("unrelated question -> 'documents do not contain enough information'")
+        expect(page.locator("div.rounded-bl-sm").nth(2)).to_contain_text(
+            re.compile(r"do not contain enough information|Outside the PDF"), timeout=60_000)
+        idle()
+        ok("unrelated question -> 'not enough information' or an answer labelled 'Outside the PDF'")
         page.screenshot(path=shots / "03-chat.png", full_page=True)
 
         # 6b. stop: nothing is saved, the question goes back into the input box

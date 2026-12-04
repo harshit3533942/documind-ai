@@ -1,0 +1,15 @@
+# One auto-deploy check (started by documind-deploy@.timer).
+# %i = the Linux user that owns ~/documind-ai and is in the "docker" group.
+# Install: see docs/deployment.md ("Automatic deployment").
+[Unit]
+Description=DocuMind AI auto-deploy for %i (pull, CI-gated)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=%i
+WorkingDirectory=/home/%i/documind-ai
+ExecStart=/bin/bash /home/%i/documind-ai/scripts/deploy/auto_deploy.sh
+# A first build of the backend image can take a while.
+TimeoutStartSec=45min

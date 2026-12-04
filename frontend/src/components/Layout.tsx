@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { ApiError, api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { Button } from "./ui";
@@ -26,6 +26,20 @@ function VerifyEmailBanner({ email }: { email: string }) {
         {note ? <span className="text-amber-800">{note}</span> : (
           <button className="font-medium underline disabled:opacity-50" disabled={busy} onClick={() => void resend()}>Send a new link</button>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** Demo accounts are deleted after 24 hours - say so, and offer a real account. */
+function DemoBanner() {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  return (
+    <div className="border-b border-brand-200 bg-brand-50" role="status">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm text-brand-800 sm:px-6">
+        <span>You are using a <strong>temporary demo account</strong> with sample Python notes. It and everything in it are deleted after 24 hours.</span>
+        <button className="font-medium underline" onClick={() => { logout(); navigate("/register"); }}>Create your own account</button>
       </div>
     </div>
   );
@@ -76,7 +90,8 @@ export function Layout() {
           </div>
         </div>
       </header>
-      {user && !user.email_verified_at && <VerifyEmailBanner email={user.email} />}
+      {user?.is_demo && <DemoBanner />}
+      {user && !user.is_demo && !user.email_verified_at && <VerifyEmailBanner email={user.email} />}
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
         <Outlet />
       </main>

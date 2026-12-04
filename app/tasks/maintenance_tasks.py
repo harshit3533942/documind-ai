@@ -4,6 +4,7 @@ from app.core.dependencies import get_storage
 from app.core.logging import get_logger
 from app.database.connection import SessionLocal
 from app.services.auth_service import purge_expired_refresh_tokens, purge_expired_user_tokens
+from app.services.demo_service import purge_expired_demo_users
 from app.services.document_service import purge_trash
 from app.tasks.celery_app import celery_app
 
@@ -37,4 +38,17 @@ def purge_trash_task() -> int:
         db.close()
     if purged:
         logger.info("Purged %d document(s) from the trash", purged)
+    return purged
+
+
+@celery_app.task(name="maintenance.purge_demo_users")
+def purge_demo_users_task() -> int:
+    """Delete "Try the demo" accounts older than DEMO_TTL_HOURS with all their data."""
+    db = _session_factory()
+    try:
+        purged = purge_expired_demo_users(db, get_storage())
+    finally:
+        db.close()
+    if purged:
+        logger.info("Purged %d expired demo account(s)", purged)
     return purged

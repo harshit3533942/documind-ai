@@ -104,3 +104,101 @@ Set in `.env` (Compose reads it automatically). See `.env.example` for all optio
 | Single VM (simplest) | Install Docker, copy the repo + `.env`, `docker compose up -d --build`, put Caddy in front for automatic HTTPS |
 | Render / Railway / Fly.io | Deploy the backend image three times (api, worker, beat commands) + frontend image; use their managed PostgreSQL (pgvector enabled) and Redis |
 | AWS | ECS Fargate services (api, worker, beat, frontend) · RDS PostgreSQL with pgvector · ElastiCache Redis · S3 for uploads · ALB with ACM certificate |
+
+## Live deployment: Google Cloud VM
+
+The public instance runs the same Docker Compose stack on one Compute Engine VM,
+with Caddy in front for HTTPS (`docker-compose.prod.yml`).
+
+```mermaid
+flowchart LR
+    U[Browser] -->|HTTPS 443| C[Caddy<br/>Let's Encrypt certificate]
+    C --> N[nginx: React app + /api proxy]
+    N --> A[api] & W[worker] & B[beat]
+    A --> P[(PostgreSQL + pgvector)] & R[(Redis)]
+    A -.-> G[[Gemini API<br/>OpenAI-compatible]]
+    GH[GitHub main + CI] -.->|VM pulls every 5 min| VM((auto-deploy timer))
+```
+
+| Resource | Setting |
+|---|---|
+| VM | `e2-medium` (2 vCPU, 4 GB) **Spot**, Ubuntu 24.04, 30 GB disk, 4 GB swap file, no service account |
+| Network | own VPC `documind-vpc`; firewall: TCP 80/443 from anywhere, TCP 22 only from Google's IAP range `35.235.240.0/20` |
+| Address | static external IP; `SITE_DOMAIN=<ip-with-dashes>.sslip.io` (or your own domain) |
+| Secrets | only in `~/documind-ai/.env` on the VM (`chmod 600`), never in git |
+
+`.env` on the VM (generate each secret with `openssl rand -hex 32`):
+
+```dotenv
+COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
+ENVIRONMENT=production
+SITE_DOMAIN=8-234-110-92.sslip.io
+ACME_EMAIL=you@example.com
+CORS_ORIGINS='["https://8-234-110-92.sslip.io"]'
+FRONTEND_BASE_URL=https://8-234-110-92.sslip.io
+HSTS_ENABLED=true
+JWT_SECRET_KEY=…
+POSTGRES_PASSWORD=…
+GRAFANA_ADMIN_PASSWORD=…
+# LLM (Gemini through its OpenAI-compatible endpoint)
+OPENAI_API_KEY=…
+OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+OPENAI_MODEL=gemini-flash-latest
+```
+
+Cost control: stop the VM when it is not needed (`Stop` in the console; the
+containers start again by themselves on `Start`). A Spot VM can also be stopped
+by Google at any time - just start it again.
+
+### Automatic deployment (pull-based, CI-gated)
+
+`scripts/deploy/auto_deploy.sh`, run every 5 minutes by a systemd timer on the VM:
+
+1. `git fetch` - nothing new on `main` → done
+2. **CI gate:** every GitHub check run on the new commit must have succeeded
+   (still running → wait; failed → that commit is skipped and logged once)
+3. fast-forward, `docker compose up -d --build` (volumes and `.env` are kept)
+4. wait for `https://$SITE_DOMAIN/health/ready`; if it is not healthy within
+   10 minutes → `git reset --hard` to the previous commit and rebuild (rollback)
+
+Pull instead of push: GitHub needs no SSH key to the server and port 22 can stay
+closed to the internet. Install once on the VM:
+
+```bash
+sudo usermod -aG docker "$USER"          # the timer runs docker without sudo (log out + in once)
+sudo cp ~/documind-ai/scripts/deploy/documind-deploy@.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now "documind-deploy@$USER.timer"
+systemctl list-timers 'documind-deploy*'           # next run
+journalctl -u "documind-deploy@$USER" -f           # deploy log
+```
+
+Pause automatic deploys: `sudo systemctl stop "documind-deploy@$USER.timer"`.
+
+### Real email (verification + password reset)
+
+docker-compose defaults to Mailpit, which only *catches* mail. For real delivery add
+SMTP settings to the VM's `.env` (port 587 + STARTTLS; Google Cloud blocks port 25).
+Example with a Gmail account and an [app password](https://myaccount.google.com/apppasswords)
+(needs 2-step verification):
+
+```dotenv
+EMAIL_BACKEND=smtp
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_STARTTLS=true
+SMTP_USERNAME=you@gmail.com
+SMTP_PASSWORD=<16-character app password>
+EMAIL_FROM=DocuMind AI <you@gmail.com>
+```
+
+Any provider works the same way (Brevo, Resend, SendGrid, Amazon SES: their SMTP
+host, port 587, an SMTP key). Then `docker compose up -d` and use "Send a new link".
+
+### "Try the demo"
+
+`DEMO_ENABLED` (on in docker-compose) shows a **Try the demo** button on the home
+and login pages. Each click creates a *new* temporary account - so visitors never
+see each other's files - with sample Python notes, small quotas
+(`DEMO_QUOTA_*`, bounding LLM cost) and a 10-per-hour-per-IP limit. A Celery beat
+task deletes demo accounts and their files after `DEMO_TTL_HOURS` (24).

@@ -68,6 +68,11 @@ celery_app.conf.update(
             "schedule": 6 * 3600.0,  # every 6 hours
             "options": {"queue": "documents"},
         },
+        "purge-demo-users": {
+            "task": "maintenance.purge_demo_users",
+            "schedule": 3600.0,  # hourly
+            "options": {"queue": "documents"},
+        },
         "purge-refresh-tokens": {
             "task": "maintenance.purge_refresh_tokens",
             "schedule": 24 * 3600.0,  # daily

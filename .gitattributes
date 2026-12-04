@@ -1,0 +1,2 @@
+# Shell scripts run on Linux (the VM): always LF, even when edited on Windows.
+*.sh text eol=lf

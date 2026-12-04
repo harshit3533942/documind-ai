@@ -155,6 +155,8 @@ export const api = {
       body: new URLSearchParams({ username: email, password }), // OAuth2 password form
     }),
   me: () => request<User>("/auth/me"),
+  /** "Try the demo": temporary account with sample notes (sets the refresh cookie like login). */
+  startDemo: () => request<Token>("/auth/demo", { method: "POST" }),
   verifyEmail: (token: string) =>
     request<User>("/auth/verify-email", { method: "POST", body: JSON.stringify({ token }) }),
   resendVerification: () => request<{ message: string }>("/auth/verify-email/resend", { method: "POST" }),

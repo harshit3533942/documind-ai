@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { TryDemoButton } from "../components/TryDemoButton";
 import { Button, Card, ErrorBanner, inputClass } from "../components/ui";
 
 export function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
@@ -42,7 +43,7 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  if (user) return <Navigate to={from} replace />;
+  if (user) return <Navigate to={user.is_demo ? "/chat" : from} replace />;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -75,6 +76,9 @@ export function LoginPage() {
       <p className="mt-6 text-center text-sm text-ink-muted">
         New here? <Link to="/register" className="font-medium text-brand-700 underline-offset-2 hover:underline">Create an account</Link>
       </p>
+      <div className="mt-4 border-t border-slate-200 pt-4">
+        <TryDemoButton label="Just looking? Try the demo" />
+      </div>
     </AuthShell>
   );
 }

@@ -7,6 +7,8 @@ interface AuthState {
   loading: boolean; // true while the silent login (refresh cookie) is checked
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
+  /** Log in to a new temporary demo account. */
+  startDemo: () => Promise<void>;
   logout: () => void;
   /** Re-load the profile (e.g. after the email was confirmed). */
   reloadUser: () => Promise<void>;
@@ -44,6 +46,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(await api.me());
   }, []);
 
+  const startDemo = useCallback(async () => {
+    const token = await api.startDemo();
+    tokenStore.set(token.access_token);
+    setUser(await api.me());
+  }, []);
+
   const register = useCallback(async (name: string, email: string, password: string) => {
     await api.register(name, email, password);
     await login(email, password);
@@ -62,8 +70,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, login, register, logout, reloadUser }),
-    [user, loading, login, register, logout, reloadUser],
+    () => ({ user, loading, login, register, startDemo, logout, reloadUser }),
+    [user, loading, login, register, startDemo, logout, reloadUser],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

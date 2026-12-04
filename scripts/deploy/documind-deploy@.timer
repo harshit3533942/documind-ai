@@ -1,0 +1,11 @@
+# Checks GitHub for a new, CI-green commit every 5 minutes.
+[Unit]
+Description=DocuMind AI auto-deploy check every 5 minutes (%i)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Unit=documind-deploy@%i.service
+
+[Install]
+WantedBy=timers.target

@@ -20,12 +20,12 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request, Respon
 from fastapi.security import OAuth2PasswordRequestForm
 
 from app.core.config import get_settings
-from app.core.dependencies import CurrentUser, DbSession
+from app.core.dependencies import CurrentUser, DbSession, Queue, Storage
 from app.core.exceptions import PermissionDeniedError
 from app.core.rate_limit import limit_by_email, limit_by_ip, limit_by_user, limit_login_attempts
 from app.schemas.auth import EmailTokenRequest, MessageResponse, PasswordResetConfirm, PasswordResetRequest, Token
 from app.schemas.user import UserCreate, UserRead
-from app.services import email_service
+from app.services import demo_service, email_service
 from app.services.auth_service import AuthService
 
 RESET_REQUESTED = "If an account exists for this email, we have sent a link to reset the password."
@@ -80,6 +80,20 @@ def login(
     Also sets the refresh token cookie."""
     limit_login_attempts(request, form.username)  # counted BEFORE the (slow) password check
     token, refresh = AuthService(db).login(form.username, form.password)
+    _set_refresh_cookie(response, refresh)
+    return token
+
+
+@router.post(
+    "/demo", response_model=Token, status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(limit_by_ip("demo", "rate_limit_demo_per_ip", 3600))],
+)
+def start_demo(response: Response, db: DbSession, storage: Storage, queue: Queue) -> Token:
+    """"Try the demo": creates a temporary account with a sample document and
+    logs it in (refresh cookie set, like /login). The account and its data are
+    deleted after DEMO_TTL_HOURS. 404 when DEMO_ENABLED is off."""
+    user = demo_service.create_demo_user(db, storage, queue)
+    token, refresh = AuthService(db).start_session(user)
     _set_refresh_cookie(response, refresh)
     return token
 
