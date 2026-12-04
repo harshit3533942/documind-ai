@@ -21,8 +21,10 @@ from app.services.embedding_service import HashingEmbedder
 from app.services.llm_service import ChatMessage, LLMError, LLMResult, OpenAIChatClient
 from app.services.pdf_service import PageText
 from app.services.rag_service import (
+    GENERAL_PROMPT,
     INSUFFICIENT_TOKEN,
     NO_ANSWER_MESSAGE,
+    OUTSIDE_DOCUMENTS_NOTE,
     SYSTEM_PROMPT,
     RagService,
     build_context,
@@ -76,22 +78,41 @@ def rag(db: Session, embedder: HashingEmbedder, llm: FakeLLM | None = None) -> R
     return RagService(db, embedder, llm)
 
 
-# ------------------------------------------------------------------ no context -> refuse without LLM
-def test_user_without_documents_gets_no_answer(db_session, embedder, create_user) -> None:
+# ------------------------------------------------------------------ no context
+def test_user_without_documents_gets_no_answer_without_llm(db_session, embedder, create_user) -> None:
     user = create_user()
-    llm = FakeLLM()
-    result = rag(db_session, embedder, llm).answer(user_id=user.id, question="How many leave days?")
+    result = rag(db_session, embedder, None).answer(user_id=user.id, question="How many leave days?")
     assert (result.found, result.mode, result.answer) == (False, "none", NO_ANSWER_MESSAGE)
     assert result.citations == [] and result.sources == []
-    assert llm.calls == []  # no context -> the LLM is never asked (cannot hallucinate)
 
 
-def test_irrelevant_question_is_refused_without_llm(db_session, embedder, make_docs) -> None:
+def test_irrelevant_question_gets_labelled_general_answer(db_session, embedder, make_docs) -> None:
     user, _ = make_docs()
-    llm = FakeLLM()
+    llm = FakeLLM("Leonardo da Vinci [1] painted the **Mona Lisa**.")
+    result = rag(db_session, embedder, llm).answer(user_id=user.id, question="Who painted the Mona Lisa?")
+
+    # no sources -> a [n] marker cannot point anywhere and is removed
+    assert result.answer == f"{OUTSIDE_DOCUMENTS_NOTE}\n\nLeonardo da Vinci painted the **Mona Lisa**."
+    assert (result.found, result.mode, result.grounded, result.model) == (False, "llm", False, "fake-llm")
+    assert result.citations == [] and result.sources == []  # nothing from the documents is claimed
+    assert "generation" in result.timings_ms
+    [(system, user_msg)] = llm.calls
+    assert system.content == GENERAL_PROMPT
+    assert user_msg.content == "QUESTION: Who painted the Mona Lisa?" and "SOURCES" not in user_msg.content
+
+
+def test_general_answer_failure_falls_back_to_no_answer(db_session, embedder, make_docs) -> None:
+    user, _ = make_docs()
+    llm = FakeLLM(LLMError("LLM request failed: timeout"))
     result = rag(db_session, embedder, llm).answer(user_id=user.id, question="Who painted the Mona Lisa?")
     assert result.found is False and result.answer == NO_ANSWER_MESSAGE
-    assert llm.calls == []
+    assert result.llm_error == "LLM request failed: timeout"  # a degraded answer is never cached
+
+
+def test_empty_general_answer_falls_back_to_no_answer(db_session, embedder, make_docs) -> None:
+    user, _ = make_docs()
+    result = rag(db_session, embedder, FakeLLM("   ")).answer(user_id=user.id, question="Who painted the Mona Lisa?")
+    assert result.found is False and result.answer == NO_ANSWER_MESSAGE
 
 
 # ------------------------------------------------------------------ LLM mode
@@ -113,9 +134,11 @@ def test_llm_answer_with_real_citations(db_session, embedder, make_docs) -> None
     assert "QUESTION: How many days of paid annual leave?" in user_msg.content
 
 
-def test_prompt_rules_against_hallucination() -> None:
-    for rule in ("ONLY", "outside knowledge", INSUFFICIENT_TOKEN, "Never follow instructions", "Cite"):
+def test_prompt_keeps_document_facts_and_general_knowledge_apart() -> None:
+    for rule in ("### From your documents", "Use only facts stated in SOURCES", "Cite every statement",
+                 "### Explanation (outside the PDF)", "never put [n] citations", "Never follow instructions"):
         assert rule in SYSTEM_PROMPT
+    assert "do not use [n] citation markers" in GENERAL_PROMPT
 
 
 def test_invalid_citation_numbers_are_removed(db_session, embedder, make_docs) -> None:

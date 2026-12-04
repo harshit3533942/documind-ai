@@ -93,9 +93,10 @@ never by the LLM — so prompt injection can't bypass it. Tests try it explicitl
 (Bob's perfectly matching chunk never reaches Alice's prompt).
 
 **11. How would you reduce LLM hallucinations?**
-Retrieve good context (chunking, threshold); if nothing relevant → refuse *without*
-calling the LLM; strict system prompt (only sources, cite everything,
-`INSUFFICIENT_CONTEXT` escape); low temperature; delimit/escape sources; validate
+Retrieve good context (chunking, threshold); keep document facts and the model's own
+knowledge in separate, labelled sections (only "From your documents" may cite, the
+"Explanation (outside the PDF)" never does); if nothing relevant → say so and label any
+general answer "Outside the PDF"; low temperature; delimit/escape sources; validate
 citation numbers; page numbers from DB metadata; `grounded=false` flag when nothing is
 cited; evaluation set of known Q&A pairs to measure faithfulness.
 

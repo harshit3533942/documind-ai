@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from app.models import Conversation, Message
 from app.services import rag_service
 from app.services.llm_service import LLMError, OpenAIChatClient, stream_completion
-from app.services.rag_service import INSUFFICIENT_TOKEN, NO_ANSWER_MESSAGE, RagService
+from app.services.rag_service import INSUFFICIENT_TOKEN, NO_ANSWER_MESSAGE, OUTSIDE_DOCUMENTS_NOTE, RagService
 from app.tests.fakes import FakeLLM, FakeStreamingLLM
 from app.tests.test_chat import setup_user, use_llm  # noqa: F401 - fixture import
 
@@ -100,6 +100,23 @@ def test_stream_no_relevant_chunks(client, setup_user) -> None:  # noqa: F811
     events = stream(client, h, "What is the meaning of life?")
     answer = done(events)["assistant_message"]
     assert answer["found"] is False and tokens(events) == NO_ANSWER_MESSAGE
+
+
+def test_stream_general_answer_is_labelled_outside_the_pdf(client, setup_user) -> None:  # noqa: F811
+    _, h, _ = setup_user(docs={})
+    use_llm(FakeStreamingLLM(["Most people [1] say ", "it is 42."]))
+    events = stream(client, h, "What is the meaning of life?")
+    answer = done(events)["assistant_message"]
+    assert tokens(events) == f"{OUTSIDE_DOCUMENTS_NOTE}\n\nMost people [1] say it is 42."  # streamed as generated
+    assert answer["content"] == f"{OUTSIDE_DOCUMENTS_NOTE}\n\nMost people say it is 42."  # saved: marker removed
+    assert (answer["found"], answer["mode"], answer["grounded"], answer["citations"]) == (False, "llm", False, [])
+
+
+def test_stream_general_answer_failure_gives_no_answer(client, setup_user) -> None:  # noqa: F811
+    _, h, _ = setup_user(docs={})
+    use_llm(FakeStreamingLLM(["Most people ", LLMError("connection reset")]))
+    answer = done(stream(client, h, "What is the meaning of life?"))["assistant_message"]
+    assert answer["found"] is False and answer["content"] == NO_ANSWER_MESSAGE
 
 
 def test_stream_follow_up_and_cache(client, setup_user) -> None:  # noqa: F811

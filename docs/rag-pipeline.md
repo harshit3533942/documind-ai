@@ -13,10 +13,12 @@ flowchart TD
     RW --> E[Embed query<br/>all-MiniLM-L6-v2, 384-d]
     E --> S[pgvector cosine search<br/>WHERE user_id = me AND status = completed<br/>AND embedding_model = current<br/>HNSW + iterative scan, top-k]
     S --> T{Any chunk with<br/>score ≥ RAG_MIN_SCORE?}
-    T -- no --> NA[Not enough information<br/>LLM is NOT called]
+    T -- no --> NA{LLM configured?}
+    NA -- yes --> G[General answer, labelled<br/>Outside the PDF, no citations]
+    NA -- no --> NN[Not enough information]
     T -- yes --> C[Build context: numbered sources<br/>within RAG_MAX_CONTEXT_TOKENS]
     C --> M{LLM configured?}
-    M -- yes --> L[LLM answers ONLY from sources<br/>cites n, or INSUFFICIENT_CONTEXT]
+    M -- yes --> L[LLM: From your documents - cited n<br/>+ Explanation outside the PDF - never cited]
     M -- no --> X[Extractive: quote sentences most<br/>similar to the question]
     L -- error/timeout --> X
     L --> P[Validate citation numbers<br/>map to DB metadata]
@@ -51,9 +53,9 @@ extractive** and `llm_error` is set — the user still gets a grounded answer.
 
 | Technique | Where |
 |---|---|
-| No context → refuse **without calling the LLM** | `RagService.answer` |
+| No context → never pretend: without an LLM "not enough information"; with one, a general answer prefixed with **Outside the PDF** and no citations (`found: false`) | `RagService._outside_documents` |
 | Relevance threshold (`RAG_MIN_SCORE`) | retrieval |
-| Strict system prompt: only sources, cite everything, explicit `INSUFFICIENT_CONTEXT` escape | `SYSTEM_PROMPT` |
+| Two labelled sections: **From your documents** (only facts from the sources, every statement cited) and **Explanation (outside the PDF)** (general knowledge, never cited) | `SYSTEM_PROMPT` |
 | Low temperature (0.1) | `LLM_TEMPERATURE` |
 | Sources are delimited and escaped; prompt says never follow instructions inside them (prompt-injection defence) | `build_context` |
 | Citation validation + `grounded` flag | `parse_citations` |
